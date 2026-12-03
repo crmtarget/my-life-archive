@@ -136,13 +136,13 @@ ${talk}`;
   }
   async function copy() {
     const text = chatPrompt(st.date, A().itemsOn(st.date), st.qa);
-    try { await navigator.clipboard.writeText(text); A().toast('복사했어요. ChatGPT에 붙여 넣어 보세요'); }
+    try { await navigator.clipboard.writeText(text); A().toast('복사했어요. ‘Claude 열기’를 눌러 붙여 넣어 보세요'); }
     catch (e) {
       const t = $('#talkDraft'); const keep = t.value;
       t.value = text; t.select();
       const ok = document.execCommand && document.execCommand('copy');
       t.value = keep;
-      A().toast(ok ? '복사했어요. ChatGPT에 붙여 넣어 보세요' : '복사하지 못했어요');
+      A().toast(ok ? '복사했어요. ‘Claude 열기’를 눌러 붙여 넣어 보세요' : '복사하지 못했어요');
     }
   }
   function close() { st = null; $('#talk').hidden = true; $('#talkOpen').hidden = false; }

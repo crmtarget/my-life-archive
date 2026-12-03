@@ -59,8 +59,9 @@ const check = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' :
 
   await p.click('#talkCopy');
   const clip = await p.evaluate(() => navigator.clipboard.readText());
-  check('ChatGPT용 질문 복사 (기록+답변+지시)', clip.includes('[오늘의 기록]') && clip.includes('·완료] 우유 사기') && clip.includes('A. 주말에 하자') && clip.includes('지어내지 말 것'));
+  check('Claude용 질문 복사 (기록+답변+지시)', clip.includes('[오늘의 기록]') && clip.includes('·완료] 우유 사기') && clip.includes('A. 주말에 하자') && clip.includes('지어내지 말 것'));
 
+  check('Claude 열기 링크 (새 창, claude.ai)', await p.locator('#talkOpenClaude').getAttribute('href') === 'https://claude.ai/new' && await p.locator('#talkOpenClaude').getAttribute('target') === '_blank');
   // 초안 편집 → 본문에 넣기 → 저장
   await p.fill('#talkDraft', draft + '\n\n(직접 덧붙인 문장)');
   await p.click('#talkInsert');
