@@ -9,7 +9,7 @@ const check = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' :
   const ctx = await browser.newContext({ ...devices['iPhone 13'], permissions: ['clipboard-read', 'clipboard-write'] });
   const p = await ctx.newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
-  const external = []; p.on('request', r => { const u = new URL(r.url()); if (!['127.0.0.1', 'localhost'].includes(u.hostname)) external.push(r.url()); });
+  const external = []; p.on('request', r => { const u = new URL(r.url()); if (u.origin !== new URL(BASE).origin) external.push(r.url()); });
   await p.goto(BASE); await p.waitForSelector('html[data-ready]');
 
   // 단위: 조사 처리
