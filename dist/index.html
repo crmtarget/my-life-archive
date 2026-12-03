@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>나의 인생 아카이브</title>
+<meta name="description" content="할 일·업무·아이디어·일정을 빠르게 남기고 저녁에 일기로 정리하는 개인 기록실">
+<meta name="theme-color" content="#2f5d46">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="인생 아카이브">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<a class="skip" href="#quickText">빠른 기록으로 건너뛰기</a>
+
+<header class="top">
+  <div class="brand">
+    <h1>나의 인생 아카이브</h1>
+    <p id="todayLabel" class="muted"></p>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" aria-label="빠른 기록">
+    <form id="quick" class="card quick" autocomplete="off">
+      <div class="kinds" role="radiogroup" aria-label="기록 종류">
+        <label><input type="radio" name="kind" value="task" checked><span>할 일</span></label>
+        <label><input type="radio" name="kind" value="work"><span>주요 업무</span></label>
+        <label><input type="radio" name="kind" value="idea"><span>아이디어</span></label>
+        <label><input type="radio" name="kind" value="event"><span>일정</span></label>
+      </div>
+      <label class="sr" for="quickText">기록 내용</label>
+      <textarea id="quickText" rows="2" placeholder="무엇을 남길까요?"></textarea>
+      <div class="qrow">
+        <label class="field">날짜 <input type="date" id="quickDate" required></label>
+        <label class="field" id="quickTimeWrap" hidden>시간 <input type="time" id="quickTime"></label>
+        <label class="check" title="여러 줄을 입력하면 줄마다 별도 기록으로 저장합니다"><input type="checkbox" id="quickSplit" checked> 줄마다 따로</label>
+        <button class="primary" type="submit" id="quickSave">저장</button>
+      </div>
+      <p class="hint muted">PC에서는 Ctrl+Enter로 바로 저장돼요.</p>
+    </form>
+    <div class="card scene-card">
+      <div id="desk" class="desk"></div>
+      <p class="hint muted">컴퓨터 → 업무 · 클립보드 → 할 일 · 메모지 → 아이디어 · 달력 → 일정</p>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="화면 전환">
+    <button role="tab" data-tab="log" aria-selected="true">기록</button>
+    <button role="tab" data-tab="diary" aria-selected="false">일기</button>
+    <button role="tab" data-tab="cal" aria-selected="false">달력</button>
+    <button role="tab" data-tab="archive" aria-selected="false">보관함</button>
+    <button role="tab" data-tab="backup" aria-selected="false">백업</button>
+  </nav>
+
+  <!-- 기록 목록 -->
+  <section id="tab-log" class="panel" role="tabpanel" aria-label="기록">
+    <div class="split">
+      <div class="card">
+        <h2>기록 목록</h2>
+        <div class="filters">
+          <input type="search" id="fText" placeholder="본문 검색" aria-label="본문 검색">
+          <select id="fKind" aria-label="종류">
+            <option value="">모든 종류</option>
+            <option value="task">할 일</option>
+            <option value="work">주요 업무</option>
+            <option value="idea">아이디어</option>
+            <option value="event">일정</option>
+          </select>
+          <select id="fStatus" aria-label="상태">
+            <option value="">모든 상태</option>
+            <option value="open">미완료</option>
+            <option value="done">완료</option>
+          </select>
+          <select id="fScope" aria-label="기간">
+            <option value="">전체 기간</option>
+            <option value="today">오늘</option>
+            <option value="overdue">지난 미완료</option>
+            <option value="future">오늘 이후</option>
+          </select>
+        </div>
+        <p id="listMeta" class="muted small"></p>
+        <ul id="itemList" class="items"></ul>
+        <button type="button" id="moreBtn" class="ghost wide" hidden>더 보기</button>
+      </div>
+      <aside class="card">
+        <h2>다가오는 일정</h2>
+        <ul id="upcoming" class="items compact"></ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 일기 -->
+  <section id="tab-diary" class="panel" role="tabpanel" aria-label="일기" hidden>
+    <div class="split diary">
+      <form id="diaryForm" class="card">
+        <div class="daynav">
+          <button type="button" class="ghost icon" id="dPrev" aria-label="전날">‹</button>
+          <input type="date" id="dDate" aria-label="일기 날짜">
+          <button type="button" class="ghost icon" id="dNext" aria-label="다음날">›</button>
+          <button type="button" class="ghost" id="dToday">오늘</button>
+        </div>
+        <h2 id="dHeading"></h2>
+        <button type="button" class="ghost talk-open" id="talkOpen">🐾 모모와 대화로 쓰기</button>
+        <section id="talk" class="talk" aria-label="대화로 일기 쓰기" hidden>
+          <div id="talkLog" class="talklog" aria-live="polite"></div>
+          <div id="talkAsk">
+            <label class="sr" for="talkInput">답변</label>
+            <textarea id="talkInput" rows="3" placeholder="편하게 답해 주세요"></textarea>
+            <div class="btnrow">
+              <button type="button" class="primary" id="talkAnswer">답하기</button>
+              <button type="button" class="ghost" id="talkSkip">건너뛰기</button>
+              <button type="button" class="ghost" id="talkFinish">초안 만들기</button>
+            </div>
+          </div>
+          <div id="talkDraftBox" hidden>
+            <label for="talkDraft" class="group-title">초안 · 자유롭게 고친 뒤 본문에 넣으세요</label>
+            <textarea id="talkDraft" rows="9"></textarea>
+            <div class="btnrow">
+              <button type="button" class="primary" id="talkInsert">일기 본문에 넣기</button>
+              <button type="button" class="ghost" id="talkCopy">ChatGPT용 질문 복사</button>
+              <button type="button" class="ghost" id="talkRestart">처음부터</button>
+              <button type="button" class="link" id="talkClose">닫기</button>
+            </div>
+            <p class="muted small">‘ChatGPT용 질문 복사’는 이날 기록과 답변을 <b>복사만</b> 합니다. 자동 전송은 없어요. ChatGPT에 붙여 넣을지는 직접 정하고, 받은 글은 위 초안 칸에 붙여 넣으면 됩니다.</p>
+          </div>
+        </section>
+        <fieldset class="moods">
+          <legend>기분</legend>
+          <div id="moodList" class="moodlist"></div>
+        </fieldset>
+        <label class="sr" for="dTitle">제목</label>
+        <input id="dTitle" class="title-input" placeholder="제목">
+        <label class="sr" for="dBody">본문</label>
+        <textarea id="dBody" rows="12" placeholder="오늘은 어떤 하루였나요?"></textarea>
+        <div class="row">
+          <span id="dStatus" class="muted small" aria-live="polite"></span>
+          <button class="primary" type="submit">일기 저장</button>
+        </div>
+      </form>
+      <aside class="card">
+        <h2>이날의 기록</h2>
+        <div id="dItems"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 달력 -->
+  <section id="tab-cal" class="panel" role="tabpanel" aria-label="달력" hidden>
+    <div class="card">
+      <div class="calbar">
+        <button type="button" class="ghost icon" id="cPrev" aria-label="이전">‹</button>
+        <h2 id="cTitle"></h2>
+        <button type="button" class="ghost icon" id="cNext" aria-label="다음">›</button>
+        <div class="seg" role="group" aria-label="보기 방식">
+          <button type="button" data-cmode="month" aria-pressed="true">월간</button>
+          <button type="button" data-cmode="year" aria-pressed="false">연간</button>
+        </div>
+        <button type="button" class="ghost" id="cToday">오늘</button>
+      </div>
+      <div id="calBody"></div>
+      <p class="legend muted small"><span class="dot entry"></span> 일기 있음 <span class="dot item"></span> 업무·메모만 있음</p>
+    </div>
+  </section>
+
+  <!-- 보관함 -->
+  <section id="tab-archive" class="panel" role="tabpanel" aria-label="보관함" hidden>
+    <div class="card">
+      <h2>일기 보관함</h2>
+      <input type="search" id="aText" placeholder="제목·본문 검색" aria-label="일기 검색">
+      <p id="aMeta" class="muted small"></p>
+      <ul id="aList" class="archive"></ul>
+    </div>
+  </section>
+
+  <!-- 백업 -->
+  <section id="tab-backup" class="panel" role="tabpanel" aria-label="백업" hidden>
+    <div class="split">
+      <div class="card">
+        <h2>현재 기록 개수</h2>
+        <dl id="counts" class="counts"></dl>
+        <h2>내보내기</h2>
+        <div class="btnrow">
+          <button type="button" class="primary" id="exportJson">복원용 JSON 내보내기</button>
+          <button type="button" class="ghost" id="exportMd">읽기용 Markdown 내보내기</button>
+        </div>
+        <h2>복원하기</h2>
+        <p class="muted small">JSON 백업(버전 1·2)을 가져옵니다. 이미 있는 기록은 건너뛰고, 내용이 다르면 현재 기록을 그대로 둡니다.</p>
+        <label class="filebtn">
+          <input type="file" id="importFile" accept=".json,application/json">
+          <span>JSON 파일 선택</span>
+        </label>
+        <div id="importReport" class="report" aria-live="polite"></div>
+      </div>
+      <aside class="card">
+        <h2>다른 주소·기기로 옮기기</h2>
+        <ol class="steps">
+          <li>기존 앱의 <b>백업</b>에서 <b>복원용 JSON 내보내기</b>를 누릅니다.</li>
+          <li>새 앱(새 주소·새 브라우저)의 <b>백업</b>에서 그 파일을 선택합니다.</li>
+          <li>양쪽의 <b>현재 기록 개수</b>가 같은지, 일기 몇 개를 열어 내용이 같은지 확인합니다.</li>
+        </ol>
+        <p class="muted small">기록은 이 브라우저 안에만 저장됩니다. 주소나 브라우저가 바뀌면 자동으로 따라오지 않으니, 정기적으로 JSON을 내보내 안전한 곳에 보관해 주세요.</p>
+        <p class="muted small" id="lastBackup"></p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="desk.js"></script>
+<script src="app.js"></script>
+<script src="interview.js"></script>
+</body>
+</html>
