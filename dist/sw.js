@@ -1,6 +1,6 @@
 /* 오프라인 동작용 서비스 워커: 앱 화면 파일만 캐시하고, 기록 데이터는 다루지 않습니다. */
-const CACHE = 'life-archive-v6';
-const ASSETS = ['./', './index.html', './app.js', './desk.js', './interview.js', './style.css', './desk.css', './app.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE = 'life-archive-v8';
+const ASSETS = ['./', './index.html', './app.js', './desk.js', './interview.js', './style.css', './desk.css', './planner.css', './cover.js', './app.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

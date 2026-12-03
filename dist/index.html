@@ -13,14 +13,43 @@
 <meta name="apple-mobile-web-app-title" content="인생 아카이브">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="planner.css">
+<script>
+/* 표지를 보여 줄지 화면을 그리기 전에 결정 (깜빡임 방지) */
+try { var d = new Date(), t = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  if ((localStorage.getItem('coverPref') || 'daily') === 'daily' && localStorage.getItem('coverDate') !== t) document.documentElement.classList.add('show-cover');
+} catch (e) {}
+</script>
 </head>
 <body>
+<div id="cover" class="cover" role="dialog" aria-modal="true" aria-label="다이어리 표지">
+  <button type="button" class="book-cover" id="coverOpen" aria-label="다이어리 펼치기">
+    <span class="cover-spine" aria-hidden="true"></span>
+    <span class="cover-stitch" aria-hidden="true"></span>
+    <span class="cover-strap" aria-hidden="true"><span class="snap"></span></span>
+    <span class="cover-year" id="coverYear"></span>
+    <span class="cover-title">나의 인생<br>아카이브</span>
+    <span class="cover-sub">LIFE ARCHIVE · DIARY &amp; PLANNER</span>
+    <span class="cover-plate" aria-hidden="true"><img src="icon.svg" alt="" width="40" height="40"><span>MOMO</span></span>
+    <span class="cover-hint">탭해서 펼치기</span>
+  </button>
+  <p class="cover-date" id="coverDate"></p>
+</div>
+
+<div class="book" id="book">
 <a class="skip" href="#quickText">빠른 기록으로 건너뛰기</a>
 
 <header class="top">
+  <div class="dayhead">
+    <span class="daynum" id="dayNum" aria-hidden="true"></span>
+    <div class="daymeta">
+      <strong id="todayLabel"></strong>
+      <span id="dayCount" class="muted small"></span>
+    </div>
+  </div>
   <div class="brand">
     <h1>나의 인생 아카이브</h1>
-    <p id="todayLabel" class="muted"></p>
+    <button type="button" class="link" id="coverShow">📕 표지 보기</button>
   </div>
 </header>
 
@@ -196,6 +225,8 @@
           <span>JSON 파일 선택</span>
         </label>
         <div id="importReport" class="report" aria-live="polite"></div>
+        <h2>표지</h2>
+        <label class="check"><input type="checkbox" id="coverPref"> 하루 첫 실행 때 표지 보기</label>
       </div>
       <aside class="card">
         <h2>다른 주소·기기로 옮기기</h2>
@@ -210,9 +241,11 @@
     </div>
   </section>
 </main>
+</div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<script src="cover.js"></script>
 <script src="desk.js"></script>
 <script src="app.js"></script>
 <script src="interview.js"></script>

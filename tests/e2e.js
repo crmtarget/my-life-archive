@@ -33,6 +33,9 @@ const snapshot = async page => { await page.waitForSelector('html[data-ready]');
 
 (async () => {
   const browser = await chromium.launch();
+  // 기존 흐름 테스트에서는 표지를 이미 넘긴 상태로 시작 (표지는 tests/cover.js에서 따로 검증)
+  const _newContext = browser.newContext.bind(browser);
+  browser.newContext = async o => { const c = await _newContext(o); await c.addInitScript(() => { const d = new Date(), p = n => String(n).padStart(2, '0'); localStorage.setItem('coverDate', `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`); }); return c; };
 
   // ── 1. 휴대폰: 할 일 저장 → 완료 → 같은 날짜 일기에서 확인 ──
   console.log('1) 휴대폰 흐름 (iPhone 13 에뮬레이션)');

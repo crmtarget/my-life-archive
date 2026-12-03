@@ -6,6 +6,9 @@ const check = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' :
 
 (async () => {
   const browser = await chromium.launch();
+  // 기존 흐름 테스트에서는 표지를 이미 넘긴 상태로 시작 (표지는 tests/cover.js에서 따로 검증)
+  const _newContext = browser.newContext.bind(browser);
+  browser.newContext = async o => { const c = await _newContext(o); await c.addInitScript(() => { const d = new Date(), p = n => String(n).padStart(2, '0'); localStorage.setItem('coverDate', `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`); }); return c; };
   const ctx = await browser.newContext({ ...devices['iPhone 13'], permissions: ['clipboard-read', 'clipboard-write'] });
   const p = await ctx.newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
