@@ -44,14 +44,17 @@ const snapshot = async page => { await page.waitForSelector('html[data-ready]');
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
   await p.goto(URL);
+  await p.waitForSelector('html[data-ready]');
   const qBox = await p.locator('#quickText').boundingBox();
-  const sBox = await p.locator('#desk').boundingBox();
-  check('휴대폰에서 입력창이 작업실보다 위에 보임', qBox.y < sBox.y, `입력 y=${qBox.y}, 작업실 y=${sBox.y}`);
-  check('입력창이 첫 화면 안에 있음', qBox.y + qBox.height < 844);
+  check('입력창이 첫 화면 위쪽에 있음', qBox.y + qBox.height < 300, 'y=' + qBox.y);
+  check('앱을 열면 오늘의 ‘하루’ 페이지', await p.locator('#tab-diary').isVisible() && (await p.inputValue('#dDate')) === TODAY);
+  check('휴대폰 아래 탭 막대 표시', await p.locator('.tabs').isVisible());
   await p.screenshot({ path: path.join(OUT, 'phone-first.png') });
 
   await quick(p, 'task', '우유 사기');
   check('할 일 저장 후 목록에 표시', await p.locator('#itemList .item', { hasText: '우유 사기' }).count() === 1);
+  check('저장한 할 일이 오늘 페이지에 바로 보임', await p.locator('#dItems .item', { hasText: '우유 사기' }).isVisible());
+  await p.click('[data-tab=log]');
   await p.reload();
   check('새로고침 후에도 할 일 유지', await p.locator('#itemList .item', { hasText: '우유 사기' }).count() === 1);
   await p.locator('#itemList .item', { hasText: '우유 사기' }).locator('.tick').check();
@@ -103,6 +106,19 @@ const snapshot = async page => { await page.waitForSelector('html[data-ready]');
   check('본문 검색', await p.locator('#itemList .item').count() === 1);
   await p.fill('#fText', '');
   check('다가오는 일정 표시', await p.locator('#upcoming .item', { hasText: '치과 예약' }).count() === 1);
+
+  // 내일로 넘기기 (플래너식)
+  await p.click('[data-tab=diary]');
+  await p.click('#dToday');
+  await quick(p, 'task', '내일로 미룰 일');
+  await p.locator('#dItems .item', { hasText: '내일로 미룰 일' }).locator('.fwd').click();
+  await p.waitForTimeout(150);
+  check('→ 내일: 오늘 페이지에서 빠짐', await p.locator('#dItems .item', { hasText: '내일로 미룰 일' }).count() === 0);
+  await p.click('#dNext');
+  check('→ 내일: 다음 날 페이지에 나타남', await p.locator('#dItems .item', { hasText: '내일로 미룰 일' }).count() === 1);
+  check('넘긴 할 일은 완료 아님', !(await p.evaluate(() => window.Archive.buildBackup().items.find(i => i.text === '내일로 미룰 일').done)));
+  await p.click('#dToday');
+  await p.click('[data-tab=log]');
 
   // 삭제
   await quick(p, 'idea', '지울 메모');
@@ -206,10 +222,15 @@ const snapshot = async page => { await page.waitForSelector('html[data-ready]');
 
   const pc = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const pcp = await pc.newPage(); await pcp.goto(URL);
-  await pcp.click('#hot-pc');
-  check('컴퓨터 클릭 → 업무 입력 선택', (await pcp.inputValue('input[name=kind]:checked')) === 'work');
-  await pcp.click('#hot-notes');
-  check('메모지 클릭 → 아이디어 입력 선택', (await pcp.inputValue('input[name=kind]:checked')) === 'idea');
+  await pcp.waitForSelector('html[data-ready]');
+  const L = await pcp.locator('#dItems').boundingBox(), R = await pcp.locator('#diaryForm').boundingBox();
+  check('PC: 왼쪽 쪽(할 일)과 오른쪽 쪽(일기) 펼침면', L.x + L.width <= R.x + 1 && Math.abs(L.y - R.y) < 40, JSON.stringify([L, R]));
+  const T = await pcp.locator('.tabs').boundingBox(), B = await pcp.locator('#book').boundingBox();
+  check('PC: 인덱스 탭이 책 오른쪽 가장자리에', T.x >= B.x + B.width - 10);
+  await pcp.click('.kinds label:has-text("업무")');
+  check('종류 선택: 업무', (await pcp.inputValue('input[name=kind]:checked')) === 'work');
+  await pcp.click('.kinds label:has-text("아이디어")');
+  check('종류 선택: 아이디어', (await pcp.inputValue('input[name=kind]:checked')) === 'idea');
   await pcp.fill('#quickText', '데스크톱에서 남긴 아이디어');
   await pcp.keyboard.press('Control+Enter');
   await pcp.waitForTimeout(200);

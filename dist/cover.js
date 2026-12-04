@@ -15,10 +15,6 @@
 
   function fillDay() {
     const d = new Date(), y = d.getFullYear();
-    const doy = Math.round((Date.UTC(y, d.getMonth(), d.getDate()) - Date.UTC(y, 0, 1)) / 864e5) + 1;
-    const total = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
-    $('dayNum').textContent = d.getDate();
-    $('dayCount').textContent = `올해 ${doy}번째 날 · ${total - doy}일 남음`;
     $('coverYear').textContent = y;
     $('coverDate').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}`;
   }

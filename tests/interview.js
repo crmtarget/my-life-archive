@@ -13,7 +13,7 @@ const check = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? '  ✓ ' :
   const p = await ctx.newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   const external = []; p.on('request', r => { const u = new URL(r.url()); if (u.origin !== new URL(BASE).origin) external.push(r.url()); });
-  await p.goto(BASE); await p.waitForSelector('html[data-ready]');
+  await p.goto(BASE + '#log'); await p.waitForSelector('html[data-ready]');
 
   // 단위: 조사 처리
   const j = await p.evaluate(() => [Interview.josa('‘우유 사기’', '을', '를'), Interview.josa('‘보고서’', '을', '를'), Interview.josa('‘메일’', '은', '는'), Interview.josa('ABC', '을', '를')]);

@@ -21,7 +21,7 @@ const coverOn = p => p.evaluate(() => document.documentElement.classList.contain
   await p.waitForTimeout(900);
   check('표지를 누르면 펼쳐짐', !(await coverOn(p)) && await p.locator('#quickText').isVisible());
   check('오늘 페이지 머리: 날짜 숫자', (await p.textContent('#dayNum')) === String(new Date().getDate()));
-  check('오늘 페이지 머리: 올해 몇 번째 날', /올해 \d+번째 날 · \d+일 남음/.test(await p.textContent('#dayCount')));
+  check('오늘 페이지 머리: 올해 몇 번째 날', /\d{4}년의 \d+번째 날 · \d+일 남음/.test(await p.textContent('#dayCount')));
   await p.fill('#quickText', '표지 넘기고 바로 기록'); await p.click('#quickSave'); await p.waitForTimeout(150);
   check('펼친 뒤 바로 기록 가능', await p.locator('#itemList .item', { hasText: '표지 넘기고' }).count() === 1);
   await p.screenshot({ path: OUT + '/planner-phone.png' });

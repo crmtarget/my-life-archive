@@ -58,7 +58,7 @@
   const del = (store, key) => run([store], 'readwrite', t => { t.objectStore(store).delete(key); });
 
   // ───────── 상태 ─────────
-  const S = { entries: new Map(), items: [], tab: 'log', diaryDate: today(), calMode: 'month', calCursor: today(), shown: PAGE };
+  const S = { entries: new Map(), items: [], tab: 'diary', diaryDate: today(), calMode: 'month', calCursor: today(), shown: PAGE };
 
   async function load() {
     const [entries, items] = await Promise.all([getAll('entries'), getAll('items')]);
@@ -151,6 +151,17 @@
       renderAll();
     });
   }
+  async function forwardItem(id) {
+    const it = findItem(id);
+    if (!it) return;
+    const to = addDays(it.date, 1);
+    await guard(async () => {
+      await updateItem(id, { date: to });
+      toast(`‘${it.text.split('\n')[0].slice(0, 20)}’ → ${fmtShort(to)}로 넘겼어요`);
+      window.Desk && Desk.react('forward');
+      renderAll();
+    });
+  }
   async function deleteItem(id) {
     const it = findItem(id);
     if (!it || !confirm(`이 기록을 삭제할까요?\n\n“${it.text.slice(0, 60)}”`)) return;
@@ -170,16 +181,19 @@
         type: 'checkbox', class: 'tick', checked: !!it.done, 'aria-label': (it.done ? '미완료로 되돌리기: ' : '완료하기: ') + it.text,
         onchange: () => toggleDone(it.id)
       }));
-    } else li.append(el('span', { class: 'tick-space', 'aria-hidden': 'true', text: it.kind === 'idea' ? '💡' : '📅' }));
+    } else if (opts.schedule) li.append(el('span', { class: 'slot', text: it.time || '종일' }));
+    else li.append(el('span', { class: 'tick-space kind-' + it.kind, 'aria-hidden': 'true' }));
     const meta = el('div', { class: 'meta' },
-      el('span', { class: 'badge ' + it.kind, text: KIND_LABEL[it.kind] || it.kind }),
+      opts.hideKind ? null : el('span', { class: 'badge ' + it.kind, text: KIND_LABEL[it.kind] || it.kind }),
       opts.hideDate ? null : el('span', { text: fmtShort(it.date) }),
-      it.time ? el('span', { text: it.time }) : null,
+      it.time && !opts.schedule ? el('span', { text: it.time }) : null,
       late ? el('span', { class: 'badge late', text: '지난 미완료' }) : null
     );
     li.append(el('div', { class: 'body' }, el('p', { class: 'text', text: it.text }), meta));
     if (!opts.readonly) {
       li.append(el('div', { class: 'actions' },
+        opts.forward && CHECKABLE.has(it.kind) && !it.done
+          ? el('button', { type: 'button', class: 'link fwd', text: '→ 내일', title: '다음 날로 넘기기', 'aria-label': '다음 날로 넘기기: ' + it.text, onclick: () => forwardItem(it.id) }) : null,
         el('button', { type: 'button', class: 'link', text: '수정', onclick: () => editRow(li, it) }),
         el('button', { type: 'button', class: 'link danger', text: '삭제', onclick: () => deleteItem(it.id) })
       ));
@@ -259,11 +273,20 @@
       onclick: () => { currentMood = currentMood === m ? '' : m; renderMoods(); markDirty(); }
     })));
   }
+  function dayOfYear(ds) {
+    const d = parse(ds), y = d.getFullYear();
+    const n = Math.round((Date.UTC(y, d.getMonth(), d.getDate()) - Date.UTC(y, 0, 1)) / 864e5) + 1;
+    const total = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
+    return { n, left: total - n };
+  }
   function loadDiaryForm() {
     const d = S.diaryDate;
     const e = S.entries.get(d) || {};
+    const dd = parse(d), doy = dayOfYear(d);
     $('#dDate').value = d;
-    $('#dHeading').textContent = fmtDate(d) + (d === today() ? ' · 오늘' : '');
+    $('#dayNum').textContent = dd.getDate();
+    $('#dHeading').textContent = `${dd.getFullYear()}년 ${dd.getMonth() + 1}월 ${dd.getDate()}일 ${WD[dd.getDay()]}요일` + (d === today() ? ' · 오늘' : '');
+    $('#dayCount').textContent = `${dd.getFullYear()}년의 ${doy.n}번째 날 · ${doy.left}일 남음`;
     $('#dTitle').value = e.title || '';
     $('#dBody').value = e.body || '';
     currentMood = e.mood || '';
@@ -273,19 +296,50 @@
     renderDiaryItems();
     window.Interview && Interview.reset();
   }
+  function sect(cls, en, ko, meta, rows, empty) {
+    return el('section', { class: 'sect ' + cls },
+      el('h3', { class: 'sect-title' }, el('span', { class: 'en', text: en }), el('span', { class: 'ko', text: ko }), meta ? el('span', { class: 'sect-meta', text: meta }) : null),
+      rows.length ? el('ul', { class: 'items compact' }, rows) : el('p', { class: 'empty', text: empty }));
+  }
+  function renderMini() {
+    const box = $('#dMini');
+    if (!box) return;
+    const cur = parse(S.diaryDate), y = cur.getFullYear(), m = cur.getMonth();
+    const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), t = today();
+    const cells = [...WD].map(w => el('span', { class: 'w', text: w }));
+    for (let i = 0; i < first; i++) cells.push(el('span', {}));
+    for (let d = 1; d <= days; d++) {
+      const ds = `${y}-${pad(m + 1)}-${pad(d)}`;
+      cells.push(el('button', {
+        type: 'button', text: d, 'aria-label': `${m + 1}월 ${d}일`,
+        class: [ds === S.diaryDate ? 'sel' : '', ds === t ? 'today' : '', S.entries.has(ds) ? 'has' : ''].join(' ').trim() || null,
+        onclick: () => openDiary(ds)
+      }));
+    }
+    box.replaceChildren(el('div', { class: 'mm-title', text: `${y}. ${m + 1}` }), el('div', { class: 'mm-grid' }, cells));
+  }
   function renderDiaryItems() {
     const d = S.diaryDate;
-    const box = $('#dItems');
     const list = S.items.filter(i => i.date === d);
-    if (!list.length) { box.replaceChildren(el('p', { class: 'empty', text: '이날 남긴 업무·메모가 없어요.' })); return; }
+    const byTime = (a, b) => (a.time || '').localeCompare(b.time || '') || (a.created || '').localeCompare(b.created || '');
+    const tasks = list.filter(i => CHECKABLE.has(i.kind)).sort((a, b) => (a.done - b.done) || (a.created || '').localeCompare(b.created || ''));
+    const events = list.filter(i => i.kind === 'event').sort(byTime);
+    const ideas = list.filter(i => i.kind === 'idea').sort(byTime);
+    const doneN = tasks.filter(i => i.done).length;
     const parts = [];
-    for (const k of KINDS) {
-      const g = list.filter(i => i.kind === k).sort((a, b) => (a.time || '').localeCompare(b.time || '') || (a.created || '').localeCompare(b.created || ''));
-      if (!g.length) continue;
-      const doneN = CHECKABLE.has(k) ? ` · ${g.filter(i => i.done).length}/${g.length} 완료` : ` · ${g.length}개`;
-      parts.push(el('h3', { class: 'group-title', text: KIND_LABEL[k] + doneN }), el('ul', { class: 'items compact' }, g.map(i => itemRow(i, { hideDate: true }))));
+    if (d === today()) {
+      const overdue = S.items.filter(i => CHECKABLE.has(i.kind) && !i.done && i.date < d).length;
+      if (overdue) parts.push(el('button', {
+        type: 'button', class: 'carry', text: `지난 미완료 ${overdue}개 보기 →`,
+        onclick: () => { $('#fScope').value = 'overdue'; S.shown = PAGE; renderList(); showTab('log'); }
+      }));
     }
-    box.replaceChildren(...parts);
+    parts.push(
+      sect('tasks', 'PRIORITY TASKS', '할 일 · 업무', tasks.length ? `${doneN}/${tasks.length} 완료` : '', tasks.map(i => itemRow(i, { hideDate: true, forward: true })), '이날의 할 일이 없어요. 위 입력칸에 적어 보세요.'),
+      sect('sched', 'SCHEDULE', '일정', '', events.map(i => itemRow(i, { hideDate: true, hideKind: true, schedule: true })), '일정이 없어요.'),
+      sect('notes', 'NOTES', '메모 · 아이디어', '', ideas.map(i => itemRow(i, { hideDate: true, hideKind: true })), '떠오른 생각을 적어 두세요.'));
+    $('#dItems').replaceChildren(...parts);
+    renderMini();
   }
   function markDirty() {
     diaryDirty = true;
@@ -320,6 +374,7 @@
   async function openDiary(date) {
     if (diaryDirty) await saveDiary(false);
     S.diaryDate = isDate(date) ? date : today();
+    if (!$('#quickText').value.trim()) $('#quickDate').value = S.diaryDate;
     loadDiaryForm();
     showTab('diary');
   }
@@ -349,7 +404,7 @@
         const label = `${m + 1}월 ${d}일${e ? ', 일기 있음' : ''}${n ? `, 기록 ${n}개` : ''}`;
         cells.push(el('button', { type: 'button', class: 'day' + (ds === t ? ' today' : ''), 'aria-label': label, onclick: () => openDiary(ds) },
           el('span', { class: 'n', text: d }),
-          el('span', { class: 'marks' }, e ? el('span', { class: 'dot entry' }) : null, n ? el('span', { class: e ? '' : 'dot item', text: e ? `+${n}` : '' }) : null, e && e.mood ? el('span', { text: e.mood.split(' ')[0] }) : null)));
+          el('span', { class: 'marks' }, e ? el('span', { class: 'dot entry' }) : null, n ? el('span', { class: e ? '' : 'dot todo', text: e ? `+${n}` : '' }) : null, e && e.mood ? el('span', { text: e.mood.split(' ')[0] }) : null)));
       }
       body.replaceChildren(el('div', { class: 'month' }, cells));
     } else {
@@ -388,12 +443,21 @@
       .sort((a, b) => b.date.localeCompare(a.date));
     $('#aMeta').textContent = q ? `“${q}” 검색 결과 ${list.length}편` : `일기 ${list.length}편`;
     const ul = $('#aList');
-    ul.replaceChildren(...list.slice(0, 300).map(e => el('li', {},
-      el('button', { type: 'button', onclick: () => openDiary(e.date) },
-        el('span', { class: 'd', text: `${fmtDate(e.date)} ${e.mood || ''}` }),
-        el('span', { class: 't', text: e.title || '(제목 없음)' }),
-        el('span', { class: 's', text: (e.body || '').slice(0, 200) })))));
-    if (!list.length) ul.append(el('li', { class: 'empty', text: q ? '검색 결과가 없어요.' : '아직 일기가 없어요.' }));
+    const rows = [];
+    let month = '';
+    for (const e of list.slice(0, 300)) {
+      const d = parse(e.date), mk = e.date.slice(0, 7);
+      if (mk !== month) { month = mk; rows.push(el('li', { class: 'month-head', text: `${d.getFullYear()}년 ${d.getMonth() + 1}월` })); }
+      rows.push(el('li', {},
+        el('button', { type: 'button', class: 'entry', onclick: () => openDiary(e.date), 'aria-label': `${fmtDate(e.date)} ${e.title || '제목 없음'}` },
+          el('span', { class: 'dblock' }, el('span', { class: 'dd', text: d.getDate() }), el('span', { class: 'dw', text: WD[d.getDay()] })),
+          el('span', { class: 'ebody' },
+            el('span', { class: 't', text: e.title || '(제목 없음)' }),
+            el('span', { class: 's', text: (e.body || '').slice(0, 200) })),
+          e.mood ? el('span', { class: 'mood', text: e.mood.split(' ')[0], title: e.mood }) : null)));
+    }
+    ul.replaceChildren(...rows);
+    if (!list.length) ul.append(el('li', { class: 'empty', text: q ? '검색 결과가 없어요.' : '아직 일기가 없어요. ‘하루’에서 오늘의 기록을 남겨 보세요.' }));
   }
 
   // ───────── 백업 ─────────
@@ -536,9 +600,9 @@
 
   // ───────── 시작 ─────────
   async function init() {
-    $('#todayLabel').textContent = fmtDate(today());
+    if ($('#todayLabel')) $('#todayLabel').textContent = fmtDate(today());
     $('#quickDate').value = today();
-    window.Desk && Desk.init($('#desk'), kind => setQuickKind(kind, true));
+    window.Desk && Desk.init($('#desk'));
 
     $('#quick').addEventListener('submit', saveQuick);
     $('#quickText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#quick').requestSubmit(); } });
@@ -574,7 +638,7 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
     const start = location.hash.slice(1);
-    showTab(['log', 'diary', 'cal', 'archive', 'backup'].includes(start) ? start : 'log');
+    showTab(['log', 'diary', 'cal', 'archive', 'backup'].includes(start) ? start : 'diary');
     renderAll();
     document.documentElement.dataset.ready = '1';
 
