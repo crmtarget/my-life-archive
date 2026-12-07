@@ -171,7 +171,7 @@ const snapshot = async page => { await page.waitForSelector('html[data-ready]');
   const fresh = await browser.newContext({ ...devices['iPhone 13'] });
   const f = await fresh.newPage();
   await f.goto(URL + '#backup');
-  check('빈 환경에서 시작', JSON.stringify((await snapshot(f)).counts) === JSON.stringify({ entries: 0, task: 0, work: 0, idea: 0, event: 0 }));
+  check('빈 환경에서 시작', JSON.stringify((await snapshot(f)).counts) === JSON.stringify({ entries: 0, task: 0, work: 0, idea: 0, event: 0, money: 0 }));
   await f.setInputFiles('#importFile', jsonPath);
   await f.waitForSelector('#importReport table');
   const after = await snapshot(f);

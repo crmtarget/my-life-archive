@@ -4,7 +4,7 @@
 
   // ───────── 상수 ─────────
   const DB_NAME = 'my-life-journal';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;   // 2: 돈 기록(money) 저장소 추가 — 기존 entries·items는 그대로
   const FORMAT = 'my-life-journal';
   const KINDS = ['task', 'work', 'idea', 'event'];
   const KIND_LABEL = { task: '할 일', work: '주요 업무', idea: '아이디어', event: '일정' };
@@ -35,8 +35,9 @@
         const db = req.result;
         if (!db.objectStoreNames.contains('entries')) db.createObjectStore('entries', { keyPath: 'date' });
         if (!db.objectStoreNames.contains('items')) db.createObjectStore('items', { keyPath: 'id' }).createIndex('date', 'date');
+        if (!db.objectStoreNames.contains('money')) db.createObjectStore('money', { keyPath: 'id' });
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => { const db = req.result; db.onversionchange = () => db.close(); resolve(db); };
       req.onerror = () => reject(req.error);
       req.onblocked = () => reject(new Error('다른 탭에서 앱이 열려 있어 저장소를 열 수 없어요.'));
     });
@@ -58,12 +59,13 @@
   const del = (store, key) => run([store], 'readwrite', t => { t.objectStore(store).delete(key); });
 
   // ───────── 상태 ─────────
-  const S = { entries: new Map(), items: [], tab: 'diary', diaryDate: today(), calMode: 'month', calCursor: today(), shown: PAGE };
+  const S = { entries: new Map(), items: [], money: new Map(), tab: 'diary', diaryDate: today(), calMode: 'month', calCursor: today(), shown: PAGE };
 
   async function load() {
-    const [entries, items] = await Promise.all([getAll('entries'), getAll('items')]);
+    const [entries, items, money] = await Promise.all([getAll('entries'), getAll('items'), getAll('money')]);
     S.entries = new Map(entries.map(e => [e.date, e]));
     S.items = items;
+    S.money = new Map(money.map(m => [m.id, m]));
   }
 
   // ───────── DOM 도우미 ─────────
@@ -327,6 +329,11 @@
     const ideas = list.filter(i => i.kind === 'idea').sort(byTime);
     const doneN = tasks.filter(i => i.done).length;
     const parts = [];
+    const md = moneyDaysOn(d);
+    if (md.length) parts.push(el('button', {
+      type: 'button', class: 'money-day', text: `₩ 오늘은 ${md.join(' · ')} — 돈 기록 열기 →`.replace('오늘은', d === today() ? '오늘은' : '이날은'),
+      onclick: () => { window.Money && Money.openMonth(d.slice(0, 7)); showTab('money'); }
+    }));
     if (d === today()) {
       const overdue = S.items.filter(i => CHECKABLE.has(i.kind) && !i.done && i.date < d).length;
       if (overdue) parts.push(el('button', {
@@ -385,6 +392,13 @@
     for (const i of S.items) itemCount.set(i.date, (itemCount.get(i.date) || 0) + 1);
     return itemCount;
   }
+  // 돈 관련 날(월급날·배당일 등): 매달 같은 날. 31일처럼 없는 날은 그달 마지막 날로.
+  function moneyDaysOn(ds) {
+    const p = S.money.get('profile');
+    if (!p || !Array.isArray(p.moneyDays)) return [];
+    const d = parse(ds), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return p.moneyDays.filter(m => m && m.label && Math.min(Number(m.day) || 0, last) === d.getDate()).map(m => m.label);
+  }
   function renderCalendar() {
     const cur = parse(S.calCursor);
     const body = $('#calBody');
@@ -401,10 +415,12 @@
       for (let d = 1; d <= days; d++) {
         const ds = `${y}-${pad(m + 1)}-${pad(d)}`;
         const e = S.entries.get(ds), n = counts.get(ds) || 0;
-        const label = `${m + 1}월 ${d}일${e ? ', 일기 있음' : ''}${n ? `, 기록 ${n}개` : ''}`;
+        const md = moneyDaysOn(ds);
+        const label = `${m + 1}월 ${d}일${e ? ', 일기 있음' : ''}${n ? `, 기록 ${n}개` : ''}${md.length ? ', ' + md.join('·') : ''}`;
         cells.push(el('button', { type: 'button', class: 'day' + (ds === t ? ' today' : ''), 'aria-label': label, onclick: () => openDiary(ds) },
           el('span', { class: 'n', text: d }),
-          el('span', { class: 'marks' }, e ? el('span', { class: 'dot entry' }) : null, n ? el('span', { class: e ? '' : 'dot todo', text: e ? `+${n}` : '' }) : null, e && e.mood ? el('span', { text: e.mood.split(' ')[0] }) : null)));
+          el('span', { class: 'marks' }, e ? el('span', { class: 'dot entry' }) : null, n ? el('span', { class: e ? '' : 'dot todo', text: e ? `+${n}` : '' }) : null, e && e.mood ? el('span', { text: e.mood.split(' ')[0] }) : null),
+          md.length ? el('span', { class: 'money-tag', title: md.join(', '), text: '₩ ' + md[0] + (md.length > 1 ? ` +${md.length - 1}` : '') }) : null));
       }
       body.replaceChildren(el('div', { class: 'month' }, cells));
     } else {
@@ -464,11 +480,12 @@
   function countsOf() {
     const c = { entries: S.entries.size };
     for (const k of KINDS) c[k] = S.items.filter(i => i.kind === k).length;
+    c.money = [...S.money.values()].filter(m => m.kind === 'month').length;
     return c;
   }
   function renderCounts() {
     const c = countsOf();
-    const rows = [['일기', c.entries], ['할 일', c.task], ['주요 업무', c.work], ['아이디어', c.idea], ['일정', c.event]];
+    const rows = [['일기', c.entries], ['할 일', c.task], ['주요 업무', c.work], ['아이디어', c.idea], ['일정', c.event], ['돈 기록(달)', c.money]];
     $('#counts').replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: v }))));
     const last = localStorage.getItem('lastBackup');
     $('#lastBackup').textContent = last ? `마지막 JSON 내보내기: ${fmtDate(last.slice(0, 10))} ${fmtTime(last)}` : '아직 JSON 백업을 내보낸 적이 없어요.';
@@ -483,7 +500,8 @@
     return {
       format: FORMAT, version: 2, exportedAt: new Date().toISOString(),
       entries: [...S.entries.values()].sort((a, b) => a.date.localeCompare(b.date)),
-      items: [...S.items].sort((a, b) => a.date.localeCompare(b.date) || (a.created || '').localeCompare(b.created || ''))
+      items: [...S.items].sort((a, b) => a.date.localeCompare(b.date) || (a.created || '').localeCompare(b.created || '')),
+      money: [...S.money.values()].sort((a, b) => a.id.localeCompare(b.id))
     };
   }
   function exportJson() {
@@ -514,6 +532,7 @@
         out.push('');
       }
     }
+    if (window.Money) out.push(...Money.markdown());
     return out.join('\n');
   }
   function exportMd() {
@@ -533,6 +552,15 @@
       done: !!i.done, created: String(i.created || ''), revision: Number(i.revision) || 1
     };
   }
+  const MONEY_ID = /^(profile|year:\d{4}|month:\d{4}-\d{2})$/;
+  function normMoney(m) {
+    if (!m || typeof m !== 'object' || typeof m.id !== 'string' || !MONEY_ID.test(m.id)) return null;
+    const kind = m.id.split(':')[0];
+    if (m.kind !== kind) return null;
+    try { return JSON.parse(JSON.stringify(m)); } catch (e) { return null; }
+  }
+  const stable = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x));
+  const sameMoney = (a, b) => { const strip = o => Object.assign({}, o, { updated: '' }); return stable(strip(a)) === stable(strip(b)); };
   const sameEntry = (a, b) => a.title === b.title && a.body === b.body && (a.mood || '') === (b.mood || '');
   const sameItem = (a, b) => a.kind === b.kind && a.text === b.text && a.date === b.date && (a.time || '') === (b.time || '') && !!a.done === !!b.done;
 
@@ -543,7 +571,8 @@
     if (version > 2) throw new Error(`더 새로운 버전(${version})의 백업이에요. 앱을 업데이트해 주세요.`);
     const rawEntries = Array.isArray(data.entries) ? data.entries : (data.entries && typeof data.entries === 'object' ? Object.entries(data.entries).map(([date, v]) => Object.assign({ date }, v)) : []);
     const rawItems = version >= 2 && Array.isArray(data.items) ? data.items : [];
-    const r = { version, entries: { add: [], same: 0, conflict: 0, invalid: 0 }, items: { add: [], same: 0, conflict: 0, invalid: 0 } };
+    const rawMoney = version >= 2 && Array.isArray(data.money) ? data.money : [];
+    const r = { version, entries: { add: [], same: 0, conflict: 0, invalid: 0 }, items: { add: [], same: 0, conflict: 0, invalid: 0 }, money: { add: [], same: 0, conflict: 0, invalid: 0 } };
     const seenE = new Set(), seenI = new Set();
     for (const raw of rawEntries) {
       const e = normEntry(raw);
@@ -559,6 +588,14 @@
       const cur = findItem(i.id);
       if (!cur) r.items.add.push(i); else if (sameItem(cur, i)) r.items.same++; else r.items.conflict++;
     }
+    const seenM = new Set();
+    for (const raw of rawMoney) {
+      const m = normMoney(raw);
+      if (!m || seenM.has(m.id)) { r.money.invalid++; continue; }
+      seenM.add(m.id);
+      const cur = S.money.get(m.id);
+      if (!cur) r.money.add.push(m); else if (sameMoney(cur, m)) r.money.same++; else r.money.conflict++;
+    }
     return r;
   }
   async function importFile(file) {
@@ -567,18 +604,19 @@
     try { plan = planImport(JSON.parse(await file.text())); }
     catch (err) { box.replaceChildren(el('p', { class: 'err', text: '가져오지 못했어요: ' + (err.message || err) })); return; }
     await guard(async () => {
-      await run(['entries', 'items'], 'readwrite', t => {
-        const es = t.objectStore('entries'), is = t.objectStore('items');
+      await run(['entries', 'items', 'money'], 'readwrite', t => {
+        const es = t.objectStore('entries'), is = t.objectStore('items'), ms = t.objectStore('money');
         plan.entries.add.forEach(e => es.add(e));   // add: 이미 있으면 실패 → 덮어쓰기 방지
         plan.items.add.forEach(i => is.add(i));
+        plan.money.add.forEach(m => ms.add(m));
       });
       await load();
       const row = (name, p) => el('tr', {}, el('td', { text: name }), el('td', { text: p.add.length }), el('td', { text: p.same }), el('td', { text: p.conflict }), el('td', { text: p.invalid }));
       box.replaceChildren(
         el('p', { text: `“${file.name}” (백업 버전 ${plan.version})을 가져왔어요.` }),
         el('table', {}, el('thead', {}, el('tr', {}, ...['구분', '새로 추가', '이미 같음', '충돌(현재 유지)', '건너뜀'].map(h => el('th', { text: h })))),
-          el('tbody', {}, row('일기', plan.entries), row('업무·메모', plan.items))));
-      const added = plan.entries.add.length + plan.items.add.length;
+          el('tbody', {}, row('일기', plan.entries), row('업무·메모', plan.items), row('돈 기록', plan.money))));
+      const added = plan.entries.add.length + plan.items.add.length + plan.money.add.length;
       toast(added ? `${added}개 기록을 복원했어요` : '새로 추가할 기록이 없었어요 (중복 없음)');
       if (added) window.Desk && Desk.react('import');
       renderAll();
@@ -591,11 +629,13 @@
     $$('[role=tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
     $$('.panel').forEach(p => { p.hidden = p.id !== 'tab-' + name; });
     if (name === 'diary') loadDiaryForm();
+    if (name === 'money' && window.Money) Money.render();
     if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
   }
   function renderAll() {
     renderList(); renderUpcoming(); renderCalendar(); renderArchive(); renderCounts();
     if (S.tab === 'diary') renderDiaryItems();
+    if (window.Money) Money.render();
   }
 
   // ───────── 시작 ─────────
@@ -633,12 +673,13 @@
     $('#exportMd').addEventListener('click', exportMd);
     $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importFile(f); e.target.value = ''; });
 
+    window.Money && Money.init();
     try { await load(); }
     catch (err) { toast('저장소를 열지 못했어요: ' + (err.message || err)); }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
     const start = location.hash.slice(1);
-    showTab(['log', 'diary', 'cal', 'archive', 'backup'].includes(start) ? start : 'diary');
+    showTab(['log', 'diary', 'cal', 'archive', 'money', 'backup'].includes(start) ? start : 'diary');
     renderAll();
     document.documentElement.dataset.ready = '1';
 
@@ -652,7 +693,12 @@
     buildBackup, buildMarkdown, planImport, counts: countsOf, toast, fmtDate, KIND_LABEL,
     diaryDate: () => S.diaryDate,
     itemsOn: d => S.items.filter(i => i.date === d),
-    entryOn: d => S.entries.get(d) || null
+    entryOn: d => S.entries.get(d) || null,
+    moneyGet: id => S.money.get(id) || null,
+    moneyAll: () => [...S.money.values()],
+    async moneyPut(doc) { doc.updated = new Date().toISOString(); await putAll('money', [doc]); S.money.set(doc.id, doc); },
+    moneyDaysOn,
+    refreshCalendar: () => { renderCalendar(); if (S.tab === 'diary') renderDiaryItems(); }
   };
   document.addEventListener('DOMContentLoaded', init);
 })();
