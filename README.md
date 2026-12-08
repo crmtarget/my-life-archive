@@ -22,6 +22,7 @@
 | tests/interview.js | 대화 일기 19개 자동 검증 |
 | tests/cover.js | 표지 21개 자동 검증 |
 | tests/money.js | 돈 기록 36개 자동 검증 (업그레이드·백업·복원 포함) |
+| tests/longterm.js | 10년치 가상 일기 3,650편으로 오래 쓰는 경우 7개 검증 |
 | .github/workflows/pages.yml | main에 올리면 dist를 GitHub Pages로 배포 |
 
 ## 데이터 형식 (변경 금지)
@@ -33,7 +34,7 @@
 - 복원 규칙: 같은 키가 없으면 추가, 내용이 같으면 건너뜀, 다르면 현재 기록 유지
 
 ## 검증
-`node tests/e2e.js`, `node tests/interview.js`, `node tests/cover.js`, `node tests/money.js` (주소 생략 시 http://127.0.0.1:8080/, Playwright 필요)
+`node tests/e2e.js`, `node tests/interview.js`, `node tests/cover.js`, `node tests/money.js`, `node tests/longterm.js` (주소 생략 시 http://127.0.0.1:8080/, Playwright 필요)
 
 ## 대화 일기 (1단계)
 일기 탭 → **🐾 모모와 대화로 쓰기**. 그날의 완료·미완료 일, 일정, 아이디어를 보고 질문합니다.

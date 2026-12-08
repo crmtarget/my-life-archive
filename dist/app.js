@@ -59,7 +59,7 @@
   const del = (store, key) => run([store], 'readwrite', t => { t.objectStore(store).delete(key); });
 
   // ───────── 상태 ─────────
-  const S = { entries: new Map(), items: [], money: new Map(), tab: 'diary', diaryDate: today(), calMode: 'month', calCursor: today(), shown: PAGE };
+  const S = { entries: new Map(), items: [], money: new Map(), tab: 'diary', diaryDate: today(), calMode: 'month', calCursor: today(), shown: PAGE, aShown: PAGE };
 
   async function load() {
     const [entries, items, money] = await Promise.all([getAll('entries'), getAll('items'), getAll('money')]);
@@ -461,7 +461,7 @@
     const ul = $('#aList');
     const rows = [];
     let month = '';
-    for (const e of list.slice(0, 300)) {
+    for (const e of list.slice(0, S.aShown)) {
       const d = parse(e.date), mk = e.date.slice(0, 7);
       if (mk !== month) { month = mk; rows.push(el('li', { class: 'month-head', text: `${d.getFullYear()}년 ${d.getMonth() + 1}월` })); }
       rows.push(el('li', {},
@@ -473,6 +473,9 @@
           e.mood ? el('span', { class: 'mood', text: e.mood.split(' ')[0], title: e.mood }) : null)));
     }
     ul.replaceChildren(...rows);
+    const rest = list.length - S.aShown;
+    $('#aMore').hidden = rest <= 0;
+    if (rest > 0) $('#aMore').textContent = `이전 일기 더 보기 (${rest}편 남음)`;
     if (!list.length) ul.append(el('li', { class: 'empty', text: q ? '검색 결과가 없어요.' : '아직 일기가 없어요. ‘하루’에서 오늘의 기록을 남겨 보세요.' }));
   }
 
@@ -668,7 +671,8 @@
     $('#cToday').addEventListener('click', () => { S.calCursor = today(); renderCalendar(); });
     $$('[data-cmode]').forEach(b => b.addEventListener('click', () => { S.calMode = b.dataset.cmode; renderCalendar(); }));
 
-    $('#aText').addEventListener('input', renderArchive);
+    $('#aText').addEventListener('input', () => { S.aShown = PAGE; renderArchive(); });
+    $('#aMore').addEventListener('click', () => { S.aShown += PAGE; renderArchive(); });
     $('#exportJson').addEventListener('click', exportJson);
     $('#exportMd').addEventListener('click', exportMd);
     $('#importFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importFile(f); e.target.value = ''; });
