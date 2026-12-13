@@ -11,6 +11,9 @@
   const CHECKABLE = new Set(['task', 'work']);
   const MOODS = ['😊 좋음', '🙂 무난', '😌 평온', '🔥 의욕', '😔 우울', '😤 짜증', '😴 피곤'];
   const WD = '일월화수목금토';
+  // 1년 기분 지도용: 기분을 다섯 단계로 (2 아주 좋음 ~ -2 아주 힘듦)
+  const MOOD_LEVEL = { '😊': 2, '🔥': 2, '🙂': 1, '😌': 1, '😴': -1, '😤': -1, '😔': -2 };
+  const moodLevel = m => (m ? MOOD_LEVEL[m.split(' ')[0]] : undefined);
   const PAGE = 200;
 
   // ───────── 날짜 도우미 (항상 기기 현지 시간 기준) ─────────
@@ -282,6 +285,40 @@
     const total = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365;
     return { n, left: total - n };
   }
+  // 오늘의 질문: 날짜마다 바뀌는 일기 첫 문장 도우미
+  const PROMPTS = ['오늘 가장 기억에 남는 순간은?', '오늘 나를 웃게 한 것은?', '오늘 고마웠던 사람은 누구인가요?', '오늘 배운 것 하나는?', '오늘 가장 힘들었던 일은?', '내일의 나에게 한마디 한다면?',
+    '오늘 먹은 것 중 가장 맛있었던 것은?', '요즘 자주 떠오르는 생각은?', '오늘 잘한 일 하나를 칭찬해 주세요.', '오늘 아쉬웠던 점은?', '지금 마음의 날씨는 어떤가요?', '오늘 새로 알게 된 사람이나 장소가 있나요?',
+    '이번 주에 꼭 하고 싶은 일은?', '최근에 나를 설레게 한 것은?', '오늘 쓴 돈 중 가장 만족스러운 것은?', '오늘 나를 지치게 한 것은?', '1년 뒤의 나는 오늘을 어떻게 기억할까요?', '오늘 들은 말 중 마음에 남은 것은?',
+    '요즘 가장 감사한 것은?', '오늘 미뤄 둔 일과 그 이유는?', '오늘의 나를 한 단어로 표현한다면?', '오늘 몸 상태는 어땠나요?', '오늘 누군가에게 도움이 되었나요?', '최근 읽거나 본 것 중 좋았던 것은?',
+    '오늘 하루를 다시 산다면 바꾸고 싶은 것은?', '오늘 가장 집중했던 시간은?', '요즘 나를 걱정하게 하는 것은?', '오늘 혼자만의 시간은 어땠나요?', '이번 달 나에게 주고 싶은 선물은?', '오늘 하루의 제목을 붙인다면?'];
+  const promptFor = d => PROMPTS[(dayOfYear(d).n + Number(d.slice(0, 4))) % PROMPTS.length];
+
+  // 백업 알림: 기록이 쌓였는데 오래 백업하지 않았으면 하루 페이지에서 알려 줌
+  function backupDue() {
+    const total = S.entries.size + S.items.length;
+    if (total < 10) return null;
+    let last = null, snooze = null;
+    try { last = localStorage.getItem('lastBackup'); snooze = localStorage.getItem('backupSnooze'); } catch (e) { /* 무시 */ }
+    if (snooze && snooze > today()) return null;
+    const days = last ? Math.floor((parse(today()) - parse(last.slice(0, 10))) / 864e5) : null;
+    if (days !== null && days < 14) return null;
+    return { total, days };
+  }
+
+  // 오늘(아직 안 썼으면 어제)부터 거꾸로 일기가 이어진 날 수
+  function streak() {
+    let d = today();
+    if (!S.entries.has(d)) d = addDays(d, -1);
+    let n = 0;
+    while (S.entries.has(d)) { n++; d = addDays(d, -1); }
+    return n;
+  }
+  // N년 전 오늘: 같은 월·일의 지난 기록
+  function onThisDay(d) {
+    const md = d.slice(5), y = Number(d.slice(0, 4)), out = [];
+    for (const e of S.entries.values()) if (e.date.slice(5) === md && Number(e.date.slice(0, 4)) < y) out.push(e);
+    return out.sort((a, b) => b.date.localeCompare(a.date));
+  }
   function loadDiaryForm() {
     const d = S.diaryDate;
     const e = S.entries.get(d) || {};
@@ -289,9 +326,11 @@
     $('#dDate').value = d;
     $('#dayNum').textContent = dd.getDate();
     $('#dHeading').textContent = `${dd.getFullYear()}년 ${dd.getMonth() + 1}월 ${dd.getDate()}일 ${WD[dd.getDay()]}요일` + (d === today() ? ' · 오늘' : '');
-    $('#dayCount').textContent = `${dd.getFullYear()}년의 ${doy.n}번째 날 · ${doy.left}일 남음`;
+    const st = d === today() ? streak() : 0;
+    $('#dayCount').textContent = `${dd.getFullYear()}년의 ${doy.n}번째 날 · ${doy.left}일 남음` + (st >= 2 ? ` · 일기 ${st}일 연속` : '');
     $('#dTitle').value = e.title || '';
     $('#dBody').value = e.body || '';
+    $('#dBody').placeholder = `오늘의 질문 — ${promptFor(d)}`;
     currentMood = e.mood || '';
     renderMoods();
     diaryDirty = false;
@@ -335,6 +374,12 @@
       type: 'button', class: 'money-day', text: `₩ 오늘은 ${md.join(' · ')} — 돈 기록 열기 →`.replace('오늘은', d === today() ? '오늘은' : '이날은'),
       onclick: () => { window.Money && Money.openMonth(d.slice(0, 7)); showTab('money'); }
     }));
+    const due = d === today() && backupDue();
+    if (due) parts.push(el('div', { class: 'backup-due', role: 'note' },
+      el('p', { text: due.days === null ? `기록 ${due.total}개가 이 기기에만 있어요. 백업 파일을 한 번 받아 두세요.` : `마지막 백업이 ${due.days}일 전이에요. 기록 ${due.total}개를 백업해 두세요.` }),
+      el('div', { class: 'btnrow' },
+        el('button', { type: 'button', class: 'primary', text: '지금 백업', onclick: () => { exportJson(); renderDiaryItems(); } }),
+        el('button', { type: 'button', class: 'link', text: '일주일 뒤에', onclick: () => { try { localStorage.setItem('backupSnooze', addDays(today(), 7)); } catch (e) { /* 무시 */ } renderDiaryItems(); } }))));
     if (d === today()) {
       const overdue = S.items.filter(i => CHECKABLE.has(i.kind) && !i.done && i.date < d).length;
       if (overdue) parts.push(el('button', {
@@ -346,6 +391,14 @@
       sect('tasks', 'PRIORITY TASKS', '할 일 · 업무', tasks.length ? `${doneN}/${tasks.length} 완료` : '', tasks.map(i => itemRow(i, { hideDate: true, forward: true })), '이날의 할 일이 없어요. 위 입력칸에 적어 보세요.'),
       sect('sched', 'SCHEDULE', '일정', '', events.map(i => itemRow(i, { hideDate: true, hideKind: true, schedule: true })), '일정이 없어요.'),
       sect('notes', 'NOTES', '메모 · 아이디어', '', ideas.map(i => itemRow(i, { hideDate: true, hideKind: true })), '떠오른 생각을 적어 두세요.'));
+    const past = onThisDay(d);
+    if (past.length) parts.push(sect('past', 'ON THIS DAY', '지난 해 오늘', '', past.map(e => {
+      const ago = Number(d.slice(0, 4)) - Number(e.date.slice(0, 4));
+      return el('li', {}, el('button', { type: 'button', class: 'past-entry', onclick: () => openDiary(e.date) },
+        el('span', { class: 'ago', text: `${ago}년 전` }),
+        el('span', { class: 'pt', text: e.title || (e.body || '').split('\n')[0].slice(0, 40) || '(제목 없음)' }),
+        e.mood ? el('span', { class: 'pm', text: e.mood.split(' ')[0] }) : null));
+    }), ''));
     $('#dItems').replaceChildren(...parts);
     renderMini();
   }
@@ -435,14 +488,18 @@
         for (let i = 0; i < first; i++) g.push(el('span', { class: 'c blank' }));
         for (let d = 1; d <= days; d++) {
           const ds = `${y}-${pad(m + 1)}-${pad(d)}`;
-          const cls = 'c' + (S.entries.has(ds) ? ' has-entry' : counts.has(ds) ? ' has-item' : '') + (ds === t ? ' today' : '');
+          const en = S.entries.get(ds), lv = en && moodLevel(en.mood);
+          const cls = 'c' + (en ? ' has-entry' + (lv !== undefined ? ' mood' + (lv < 0 ? 'n' : 'p') + Math.abs(lv) : '') : counts.has(ds) ? ' has-item' : '') + (ds === t ? ' today' : '');
           g.push(el('button', { type: 'button', class: cls, 'aria-label': `${m + 1}월 ${d}일`, title: `${m + 1}/${d}`, onclick: () => openDiary(ds) }));
         }
         months.push(el('div', { class: 'mini' },
           el('h3', {}, el('button', { type: 'button', text: `${m + 1}월`, onclick: () => { S.calMode = 'month'; S.calCursor = `${y}-${pad(m + 1)}-01`; renderCalendar(); } })),
           el('div', { class: 'g' }, g)));
       }
-      body.replaceChildren(el('div', { class: 'year' }, months));
+      body.replaceChildren(el('div', { class: 'year' }, months),
+        el('p', { class: 'legend muted small mood-legend' }, '1년 기분 지도: ',
+          ...[['p2', '아주 좋음'], ['p1', '좋음'], ['0', '기분 없음'], ['n1', '지침'], ['n2', '힘듦']].map(([c, l]) => el('span', {}, el('i', { class: 'sw mood' + c }), l)),
+          el('span', {}, el('i', { class: 'sw has-item' }), '업무·메모만')));
     }
   }
   function moveCal(dir) {

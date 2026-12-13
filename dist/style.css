@@ -567,3 +567,25 @@ button.yrow:hover { background: var(--accent-soft); }
 .welcome p + p { margin-top: 4px; }
 .welcome #welcomeClose { position: absolute; right: 6px; top: 6px; }
 .welcome[hidden] { display: none; }
+
+/* 1년 기분 지도 (좋음 초록 ↔ 힘듦 버건디, 가운데는 기본 초록 회색) */
+.mini .c.has-entry.moodp2, .sw.moodp2 { background: #3f5f3d; }
+.mini .c.has-entry.moodp1, .sw.moodp1 { background: #8fab8b; }
+.year .mini .c.has-entry:not([class*=mood]), .sw.mood0 { background: #b3ada3; }
+.mini .c.has-entry.moodn1, .sw.moodn1 { background: #d9a79c; }
+.mini .c.has-entry.moodn2, .sw.moodn2 { background: #8c3b3b; }
+.sw.has-item { background: #e6d4a6; }
+.mood-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.mood-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; }
+/* 지난 해 오늘 */
+.past-entry { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 8px 0; min-height: 44px; border-radius: 0; border-bottom: 1px solid var(--rule); white-space: normal; }
+.past-entry:hover { background: var(--accent-soft); }
+.past-entry .ago { font: 700 .8rem var(--sans); color: var(--accent); }
+.past-entry .pt { font-family: var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 백업 알림 */
+.backup-due { border: 1px solid #e3cfc7; background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: .9rem; }
+.backup-due p { margin: 0 0 8px; }
+.backup-due .btnrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.backup-due button.primary { min-height: 40px; }
