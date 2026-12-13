@@ -560,3 +560,10 @@ button.yrow:hover { background: var(--accent-soft); }
 .day .money-tag { width: 100%; }
 @media (max-width: 599px) { .day .money-tag { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.2; padding: 2px 3px; font-size: .62rem; } }
 .money-tag.inline { display: inline-block; width: auto; }
+
+/* 처음 온 사람 안내 */
+.welcome { position: relative; margin: 10px 0 0; padding: 12px 54px 12px 14px; border-radius: 12px; background: var(--sage-soft); color: var(--ink); font-size: .9rem; line-height: 1.55; }
+.welcome p { margin: 0; }
+.welcome p + p { margin-top: 4px; }
+.welcome #welcomeClose { position: absolute; right: 6px; top: 6px; }
+.welcome[hidden] { display: none; }

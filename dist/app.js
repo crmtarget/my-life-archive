@@ -130,6 +130,7 @@
       $('#quickTime').value = '';
       toast(`${KIND_LABEL[kind]} ${items.length}개를 ${date === today() ? '오늘' : fmtShort(date)}에 저장했어요`);
       window.Desk && Desk.react('save');
+      hideWelcome();
       renderAll();
     });
   }
@@ -641,6 +642,17 @@
     if (window.Money) Money.render();
   }
 
+  // ───────── 처음 온 사람 안내 ─────────
+  function hideWelcome() {
+    try { localStorage.setItem('welcomed', '1'); } catch (e) { /* 무시 */ }
+    $('#welcome').hidden = true;
+  }
+  function showWelcome() {
+    let done = null;
+    try { done = localStorage.getItem('welcomed'); } catch (e) { /* 무시 */ }
+    $('#welcome').hidden = !!done || S.items.length > 0 || S.entries.size > 0;
+  }
+
   // ───────── 시작 ─────────
   async function init() {
     if ($('#todayLabel')) $('#todayLabel').textContent = fmtDate(today());
@@ -683,6 +695,8 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
     const start = location.hash.slice(1);
+    $('#welcomeClose').addEventListener('click', hideWelcome);
+    showWelcome();
     showTab(['log', 'diary', 'cal', 'archive', 'money', 'backup'].includes(start) ? start : 'diary');
     renderAll();
     document.documentElement.dataset.ready = '1';

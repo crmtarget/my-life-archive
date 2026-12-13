@@ -15,7 +15,10 @@
 <script>
 /* 표지를 보여 줄지 화면을 그리기 전에 결정 (깜빡임 방지) */
 try { var d = new Date(), t = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-  if ((localStorage.getItem('coverPref') || 'daily') === 'daily' && localStorage.getItem('coverDate') !== t) document.documentElement.classList.add('show-cover');
+  var seen = localStorage.getItem('coverDate');
+  /* 처음 온 사람은 표지 없이 바로 입력칸부터 — 표지는 다음 날부터 */
+  if (seen === null) localStorage.setItem('coverDate', t);
+  else if ((localStorage.getItem('coverPref') || 'daily') === 'daily' && seen !== t) document.documentElement.classList.add('show-cover');
 } catch (e) {}
 </script>
 </head>
@@ -71,6 +74,12 @@ try { var d = new Date(), t = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1))
     </div>
   </div>
 </form>
+
+<div id="welcome" class="welcome" role="note" hidden>
+  <p><b>처음 오셨나요?</b> 위 칸에 한 줄 적고 <b>저장</b>을 누르면 오늘 페이지에 남아요.</p>
+  <p class="muted small">기록은 이 기기 안에만 저장되고, 어디에도 보내지 않아요. 가입도 필요 없어요.</p>
+  <button type="button" class="link" id="welcomeClose" aria-label="안내 닫기">닫기</button>
+</div>
 
 <nav class="tabs" role="tablist" aria-label="화면 전환">
   <button role="tab" data-tab="diary" aria-selected="true">

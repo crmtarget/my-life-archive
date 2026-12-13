@@ -8,11 +8,13 @@ const coverOn = p => p.evaluate(() => document.documentElement.classList.contain
 
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  // 처음 온 사람은 표지 없이 시작(tests/firstvisit.js). 여기서는 전날 표지를 본 적 있는 사람으로 시작
+  const returning = async o => { const c = await browser.newContext(o); await c.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('coverDate', '2000-01-01'); } }); return c; };
+  const ctx = await returning({ ...devices['iPhone 13'] });
   const p = await ctx.newPage();
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(BASE); await p.waitForSelector('html[data-ready]');
-  check('첫 실행 때 표지가 보임', await coverOn(p) && await p.locator('#coverOpen').isVisible());
+  check('하루 첫 실행 때 표지가 보임', await coverOn(p) && await p.locator('#coverOpen').isVisible());
   check('표지가 열려 있는 동안 뒤 화면은 조작 불가', await p.evaluate(() => document.getElementById('book').inert === true));
   const y = String(new Date().getFullYear());
   check('표지에 올해 연도', (await p.textContent('#coverYear')) === y);
@@ -43,14 +45,14 @@ const coverOn = p => p.evaluate(() => document.documentElement.classList.contain
   check('설정에서 끄면 표지 없이 바로 열림', !(await coverOn(p)));
   check('기록은 그대로 유지', await p.locator('#itemList .item', { hasText: '표지 넘기고' }).count() === 1);
 
-  const rm = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
+  const rm = await returning({ reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
   const r = await rm.newPage(); await r.goto(BASE); await r.waitForSelector('html[data-ready]');
   await r.screenshot({ path: OUT + '/cover-desktop.png' });
   await r.click('#coverOpen');
   check('모션 줄이기: 애니메이션 없이 즉시 펼침', !(await coverOn(r)));
   await r.screenshot({ path: OUT + '/planner-desktop.png' });
 
-  const small = await browser.newContext({ ...devices['iPhone SE'] });
+  const small = await returning({ ...devices['iPhone SE'] });
   const s = await small.newPage(); await s.goto(BASE); await s.waitForSelector('html[data-ready]');
   const box = await s.locator('#coverOpen').boundingBox();
   check('작은 휴대폰에서 표지가 화면 안에 들어감', box.x >= 0 && box.y >= 0 && box.x + box.width <= 320 + 12 && box.y + box.height <= 568);
