@@ -589,3 +589,7 @@ button.yrow:hover { background: var(--accent-soft); }
 .backup-due p { margin: 0 0 8px; }
 .backup-due .btnrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .backup-due button.primary { min-height: 40px; }
+
+/* 달력·일기장·돈·설정에서는 빠른 기록을 한 줄로 접기 (입력칸을 누르면 옵션이 펼쳐짐) */
+#quick.compact .quick-opts { display: none; }
+#quick.compact:focus-within .quick-opts { display: flex; }

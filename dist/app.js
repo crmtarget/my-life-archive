@@ -689,6 +689,8 @@
     S.tab = name;
     $$('[role=tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
     $$('.panel').forEach(p => { p.hidden = p.id !== 'tab-' + name; });
+    // 하루·할 일 외 화면에서는 입력칸만 한 줄로 (누르면 종류·날짜 옵션이 펼쳐짐)
+    $('#quick').classList.toggle('compact', !['diary', 'log'].includes(name));
     if (name === 'diary') loadDiaryForm();
     if (name === 'money' && window.Money) Money.render();
     if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);

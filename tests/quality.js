@@ -31,6 +31,12 @@ const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
   const cls = await p.evaluate(() => ['moodp2', 'moodp1', 'moodn1', 'moodn2'].map(k => document.querySelectorAll('.mini .c.' + k).length));
   check('1년 기분 지도: 좋음·무난·피곤·우울이 각각 다른 색', cls.every(n => n >= 1) || (cls.reduce((a, b) => a + b, 0) >= 2), JSON.stringify(cls));
   check('기분 지도 범례 표시', await p.isVisible('.mood-legend'));
+  check('달력 화면: 빠른 기록 옵션 접힘', await p.isHidden('.quick-opts'));
+  await p.tap('#quickText');
+  check('입력칸을 누르면 옵션이 펼쳐짐', await p.isVisible('.quick-opts'));
+  await p.click('[data-tab=diary]');
+  check('하루 화면: 옵션 항상 보임', await p.isVisible('.quick-opts'));
+  await p.click('[data-tab=cal]');
   const ov = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check('가로 넘침 없음', ov <= 0, ov + 'px');
   // 빈 상태에서는 지난 해 오늘 섹션 없음
