@@ -19,6 +19,8 @@ try { var d = new Date(), t = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1))
   /* 처음 온 사람은 표지 없이 바로 입력칸부터 — 표지는 다음 날부터 */
   if (seen === null) localStorage.setItem('coverDate', t);
   else if ((localStorage.getItem('coverPref') || 'daily') === 'daily' && seen !== t) document.documentElement.classList.add('show-cover');
+  /* 잠금이 켜져 있으면 번호를 누르기 전까지 내용을 가림 */
+  if (localStorage.getItem('pinHash')) document.documentElement.classList.add('locked');
 } catch (e) {}
 </script>
 </head>
@@ -266,6 +268,13 @@ try { var d = new Date(), t = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1))
         <div id="importReport" class="report" aria-live="polite"></div>
         <h3 class="sect-title"><span class="en">COVER</span><span class="ko">표지</span></h3>
         <label class="check"><input type="checkbox" id="coverPref"> 하루 첫 실행 때 표지 보기</label>
+        <h3 class="sect-title"><span class="en">LOCK</span><span class="ko">잠금</span></h3>
+        <p class="small">잠금: <b id="lockState">꺼짐</b></p>
+        <div class="btnrow">
+          <button type="button" class="ghost" id="lockSet">잠금 번호 정하기</button>
+          <button type="button" class="ghost" id="lockOff" hidden>잠금 끄기</button>
+        </div>
+        <p class="muted small">4자리 번호로 남이 화면을 보는 것을 막아요. 기록을 암호화하지는 않아요. 번호를 잊으면 잠금만 지울 수 있고 기록은 그대로 남아요.</p>
       </div>
       <aside class="page">
         <h3 class="sect-title"><span class="en">MOVING</span><span class="ko">다른 기기로 옮기기</span></h3>
@@ -288,6 +297,7 @@ try { var d = new Date(), t = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1))
 <script src="desk.js"></script>
 <script src="money.js"></script>
 <script src="app.js"></script>
+<script src="lock.js"></script>
 <script src="interview.js"></script>
 </body>
 </html>

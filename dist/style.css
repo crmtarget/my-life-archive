@@ -593,3 +593,27 @@ button.yrow:hover { background: var(--accent-soft); }
 /* 달력·일기장·돈·설정에서는 빠른 기록을 한 줄로 접기 (입력칸을 누르면 옵션이 펼쳐짐) */
 #quick.compact .quick-opts { display: none; }
 #quick.compact:focus-within .quick-opts { display: flex; }
+
+/* ───────── 간단 잠금 ───────── */
+html.locked #book, html.locked #cover { visibility: hidden; }
+.lock { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: var(--desk); padding: 20px; }
+.lock[hidden] { display: none; }
+.lock-card { width: 100%; max-width: 320px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 24px 20px 18px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+.lock-brand { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; color: var(--muted); }
+.lock-title { margin: 0 0 16px; font-size: 18px; color: var(--ink); }
+.lock-dots { display: flex; gap: 14px; justify-content: center; margin-bottom: 8px; }
+.lock-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink-2); }
+.lock-dots i.on { background: var(--ink); border-color: var(--ink); }
+.lock-dots.shake { animation: lockshake .3s; }
+@keyframes lockshake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.lock-msg { min-height: 2.6em; margin: 4px 0 8px; font-size: 13px; color: var(--muted); }
+.lock-msg.bad { color: var(--accent); }
+.lock-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.lock-pad[hidden] { display: none; }
+.lock-pad button { min-height: 56px; font-size: 22px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper-2); color: var(--ink); cursor: pointer; }
+.lock-pad button:active { background: var(--rule); }
+.lock-pad .lock-cancel, .lock-pad .lock-del { font-size: 15px; background: transparent; border-color: transparent; color: var(--ink-2); }
+.lock-forgot { margin-top: 14px; background: none; border: 0; color: var(--muted); text-decoration: underline; font-size: 13px; cursor: pointer; padding: 8px; }
+.lock-reset { text-align: left; font-size: 14px; color: var(--ink-2); }
+.lock-reset input { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; margin: 6px 0 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.lock-reset-btns { display: flex; gap: 8px; justify-content: flex-end; }
