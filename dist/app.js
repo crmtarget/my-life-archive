@@ -453,6 +453,47 @@
     const d = parse(ds), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
     return p.moneyDays.filter(m => m && m.label && Math.min(Number(m.day) || 0, last) === d.getDate()).map(m => m.label);
   }
+  // 기분 통계: prefix('2026-12' 또는 '2026')에 해당하는 일기의 기분 분포와 요일별 평균
+  function moodStats(prefix) {
+    const list = [...S.entries.values()].filter(e => e.date.startsWith(prefix));
+    const byMood = new Map(MOODS.map(m => [m, 0]));
+    const wd = Array.from({ length: 7 }, () => ({ sum: 0, n: 0 }));
+    let rated = 0, good = 0, low = 0;
+    for (const e of list) {
+      const lv = moodLevel(e.mood);
+      if (lv === undefined) continue;
+      rated++; if (lv > 0) good++; else if (lv < 0) low++;
+      const key = MOODS.find(m => m.split(' ')[0] === e.mood.split(' ')[0]);
+      byMood.set(key, byMood.get(key) + 1);
+      const w = wd[parse(e.date).getDay()]; w.sum += lv; w.n++;
+    }
+    return { total: list.length, rated, good, low, byMood, wd: wd.map(w => (w.n ? w.sum / w.n : null)) };
+  }
+  function renderMoodStats(prefix, label) {
+    const st = moodStats(prefix);
+    const head = el('h3', { class: 'sect-title' }, el('span', { class: 'en', text: 'MOOD' }), el('span', { class: 'ko', text: label + ' 기분' }));
+    if (!st.rated) return el('div', { class: 'page mood-stats' }, head, el('p', { class: 'muted small', text: '일기에 기분을 고르면 여기에 모아서 보여 줘요.' }));
+    const max = Math.max(...st.byMood.values());
+    const rows = [...st.byMood].filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([m, n]) => {
+      const lv = moodLevel(m);
+      return el('div', { class: 'mrow-bar' },
+        el('span', { class: 'mb-label', text: m }),
+        el('span', { class: 'mb-track' }, el('i', { class: 'mb-fill mood' + (lv < 0 ? 'n' : 'p') + Math.abs(lv), style: `width:${Math.round(n / max * 100)}%` })),
+        el('span', { class: 'mb-n', text: `${n}일 · ${Math.round(n / st.rated * 100)}%` }));
+    });
+    const avg = st.wd;
+    const best = avg.reduce((bi, v, i) => (v !== null && (bi < 0 || v > avg[bi]) ? i : bi), -1);
+    const worst = avg.reduce((bi, v, i) => (v !== null && (bi < 0 || v < avg[bi]) ? i : bi), -1);
+    const cls = v => (v === null ? ' none' : v >= 1.5 ? ' moodp2' : v >= 0.5 ? ' moodp1' : v > -0.5 ? ' mood0' : v > -1.5 ? ' moodn1' : ' moodn2');
+    const week = el('div', { class: 'wd-mood', 'aria-label': '요일별 평균 기분' },
+      ...[...WD].map((w, i) => el('span', { class: 'wd-cell' + cls(avg[i]), title: avg[i] === null ? '기록 없음' : `평균 ${avg[i].toFixed(1)}` }, el('b', { text: w }))));
+    const note = best >= 0 && best !== worst ? `${WD[best]}요일에 기분이 가장 좋고, ${WD[worst]}요일에 가장 지쳐요.` : '';
+    return el('div', { class: 'page mood-stats' }, head,
+      el('p', { class: 'small', text: `일기 ${st.total}편 중 기분 ${st.rated}일 · 좋은 날 ${st.good}일 · 지친 날 ${st.low}일` }),
+      el('div', { class: 'mbars' }, rows),
+      el('p', { class: 'muted small', text: '요일별 평균' }), week,
+      note ? el('p', { class: 'small mood-note', text: note }) : null);
+  }
   function renderCalendar() {
     const cur = parse(S.calCursor);
     const body = $('#calBody');
@@ -476,7 +517,7 @@
           el('span', { class: 'marks' }, e ? el('span', { class: 'dot entry' }) : null, n ? el('span', { class: e ? '' : 'dot todo', text: e ? `+${n}` : '' }) : null, e && e.mood ? el('span', { text: e.mood.split(' ')[0] }) : null),
           md.length ? el('span', { class: 'money-tag', title: md.join(', '), text: '₩ ' + md[0] + (md.length > 1 ? ` +${md.length - 1}` : '') }) : null));
       }
-      body.replaceChildren(el('div', { class: 'month' }, cells));
+      body.replaceChildren(el('div', { class: 'month' }, cells), renderMoodStats(`${y}-${pad(m + 1)}`, `${m + 1}월`));
     } else {
       const y = cur.getFullYear();
       const total = [...S.entries.keys()].filter(k => k.startsWith(y + '-')).length;
@@ -499,7 +540,8 @@
       body.replaceChildren(el('div', { class: 'year' }, months),
         el('p', { class: 'legend muted small mood-legend' }, '1년 기분 지도: ',
           ...[['p2', '아주 좋음'], ['p1', '좋음'], ['0', '기분 없음'], ['n1', '지침'], ['n2', '힘듦']].map(([c, l]) => el('span', {}, el('i', { class: 'sw mood' + c }), l)),
-          el('span', {}, el('i', { class: 'sw has-item' }), '업무·메모만')));
+          el('span', {}, el('i', { class: 'sw has-item' }), '업무·메모만')),
+        renderMoodStats(String(y), `${y}년`));
     }
   }
   function moveCal(dir) {

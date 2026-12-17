@@ -617,3 +617,20 @@ html.locked #book, html.locked #cover { visibility: hidden; }
 .lock-reset { text-align: left; font-size: 14px; color: var(--ink-2); }
 .lock-reset input { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; margin: 6px 0 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .lock-reset-btns { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ───────── 기분 통계 ───────── */
+.mood-stats { margin-top: 14px; }
+.mbars { display: grid; gap: 6px; margin: 8px 0 12px; }
+.mrow-bar { display: grid; grid-template-columns: 5.5em minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 14px; }
+.mb-track { height: 12px; background: var(--rule); border-radius: 6px; overflow: hidden; }
+.mb-fill { display: block; height: 100%; border-radius: 6px; }
+.mb-fill.moodp2, .wd-cell.moodp2 { background: #3f5f3d; color: #fff; }
+.mb-fill.moodp1, .wd-cell.moodp1 { background: #8fab8b; }
+.mb-fill.moodn1, .wd-cell.moodn1 { background: #d9a79c; }
+.mb-fill.moodn2, .wd-cell.moodn2 { background: #8c3b3b; color: #fff; }
+.wd-cell.mood0 { background: #b3ada3; }
+.mb-n { color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.wd-mood { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 4px 0 8px; }
+.wd-cell { display: flex; align-items: center; justify-content: center; height: 34px; border-radius: 6px; font-size: 13px; }
+.wd-cell.none { background: transparent; border: 1px dashed var(--line); color: var(--muted); }
+.mood-note { color: var(--ink-2); }

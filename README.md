@@ -28,6 +28,7 @@
 | tests/firstvisit.js | 처음 온 사람이 한 줄 저장하는 흐름 31개 검증 (휴대폰 3종) |
 | tests/quality.js | 지난 해 오늘·기분 지도·연속 기록·오늘의 질문·백업 알림·입력 패널 접기 18개 검증 |
 | tests/lock.js | 간단 잠금 23개 검증 |
+| tests/moodstats.js | 기분 통계(분포·요일별 평균) 13개 검증 |
 | docs/quality.md | Day One·Daylio 비교, 고칠 목록과 순서 |
 | .github/workflows/pages.yml | main에 올리면 dist를 GitHub Pages로 배포 |
 
@@ -40,7 +41,7 @@
 - 복원 규칙: 같은 키가 없으면 추가, 내용이 같으면 건너뜀, 다르면 현재 기록 유지
 
 ## 검증
-`node tests/e2e.js`, `node tests/interview.js`, `node tests/cover.js`, `node tests/money.js`, `node tests/longterm.js`, `node tests/roundtrip.js`, `node tests/firstvisit.js`, `node tests/quality.js`, `node tests/lock.js` (주소 생략 시 http://127.0.0.1:8080/, Playwright 필요)
+`node tests/e2e.js`, `node tests/interview.js`, `node tests/cover.js`, `node tests/money.js`, `node tests/longterm.js`, `node tests/roundtrip.js`, `node tests/firstvisit.js`, `node tests/quality.js`, `node tests/lock.js`, `node tests/moodstats.js` (주소 생략 시 http://127.0.0.1:8080/, Playwright 필요)
 
 ## 대화 일기 (1단계)
 일기 탭 → **🐾 모모와 대화로 쓰기**. 그날의 완료·미완료 일, 일정, 아이디어를 보고 질문합니다.
